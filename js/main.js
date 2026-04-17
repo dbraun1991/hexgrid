@@ -222,11 +222,14 @@ function render() {
     svg.appendChild(rect);
   }
 
-  // 1) Top landscape — placeholder (copy of bottom for now)
-  const topLandscape = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
-  topLandscape.setAttribute('transform',
-    `translate(${lscapeOffset.toFixed(2)}, ${(2 * PADDING + gridH).toFixed(2)}) scale(1, -1)`);
-  svg.appendChild(topLandscape);
+  // 1) Left Horizontal — base grid rotated 180°. Left-handed: lower-left gap = button area.
+  //    translate brings bottom-right corner to (P+lscapeOffset+gridW, P+gridH)
+  const txTop = (2 * PADDING + lscapeOffset + gridW).toFixed(2);
+  const tyTop = (2 * PADDING + gridH).toFixed(2);
+  const leftHorizontal = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
+    (cx, cy) => `rotate(180, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
+  leftHorizontal.setAttribute('transform', `translate(${txTop}, ${tyTop}) rotate(180)`);
+  svg.appendChild(leftHorizontal);
 
   // 2) Right Upright — 90° CW, left column
   const txLeft = (2 * PADDING + gridH).toFixed(2);
