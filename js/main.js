@@ -47,7 +47,7 @@ function generateIslands(cols, rows) {
   return map;
 }
 
-function generateBFS(cols, rows) {
+function generateRegions(cols, rows, dfs) {
   const maxSize = rows;
 
   const tiles = [];
@@ -76,11 +76,11 @@ function generateBFS(cols, rows) {
     if (!unclaimed.has(seed)) continue;
 
     const region   = [];
-    const queue    = [seed];
+    const frontier = [seed];
     const seen     = new Set([seed]);
 
-    while (queue.length > 0 && region.length < maxSize) {
-      const tile = queue.shift();
+    while (frontier.length > 0 && region.length < maxSize) {
+      const tile = dfs ? frontier.pop() : frontier.shift();
       region.push(tile);
       unclaimed.delete(tile);
 
@@ -89,7 +89,7 @@ function generateBFS(cols, rows) {
         const key = `${nc},${nr}`;
         if (unclaimed.has(key) && !seen.has(key)) {
           seen.add(key);
-          queue.push(key);
+          frontier.push(key);
         }
       }
     }
@@ -108,6 +108,9 @@ function generateBFS(cols, rows) {
   regions.forEach((region, i) => region.forEach(key => map.set(key, palette[i % paletteSize])));
   return map;
 }
+
+const generateBFS = (cols, rows) => generateRegions(cols, rows, false);
+const generateDFS = (cols, rows) => generateRegions(cols, rows, true);
 
 function createHexElement(cx, cy, r, label, rotateTile = false, fill = '#fff', labelTransform = null) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -156,7 +159,7 @@ function buildGridGroup(cols, rows, r, offsetX, offsetY, rotateTiles = false, co
       if (colorMode === 'rainbow') {
         const t = maxSum === 0 ? 0 : (col + row) / maxSum;
         fill = sumToColor(t);
-      } else if (colorMode === 'islands' || colorMode === 'bfs') {
+      } else if (colorMode === 'islands' || colorMode === 'bfs' || colorMode === 'dfs') {
         fill = islands.get(key) ?? '#fff';
       }
 
@@ -192,6 +195,7 @@ function render() {
   const colorMode = document.getElementById('colormode').value;
   const islands   = colorMode === 'islands' ? generateIslands(cols, rows)
                   : colorMode === 'bfs'     ? generateBFS(cols, rows)
+                  : colorMode === 'dfs'     ? generateDFS(cols, rows)
                   : null;
 
   const svg = document.getElementById('canvas');
