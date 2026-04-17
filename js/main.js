@@ -1,13 +1,13 @@
-// Hex Grid — main.js
-// Renders a pointy-top parallelogram hex grid in portrait and mirrored-landscape views.
+// Hex Grid Mirror — main.js
+// Renders a pointy-top parallelogram hex grid in three orientations as SVG.
 // No dependencies.
 
 const PADDING = 20;
 
 function hexRadius(cols, rows) {
-  const maxW = 560;
+  const maxW = 480;
   const r = Math.floor(maxW / (Math.sqrt(3) * (cols + (rows - 1) / 2)));
-  return Math.max(8, Math.min(30, r));
+  return Math.max(8, Math.min(20, r));
 }
 
 function hexCornerPoints(cx, cy, r) {
@@ -114,13 +114,18 @@ function render() {
 
   if (cols < rows) [cols, rows] = [rows, cols];
 
-  const r     = hexRadius(cols, rows);
-  const w     = Math.sqrt(3) * r;
-  const gap   = 40;
+  const r   = hexRadius(cols, rows);
+  const w   = Math.sqrt(3) * r;
+  const BP  = 10;
+  const gap = Math.max(Math.round(r * 1.5), 4 * BP);
+
   const gridW = cols * w + (rows - 1) * (w / 2);
   const gridH = r * (0.5 + 1.5 * rows);
 
-  const svgW = gridW + 2 * PADDING;
+  // innerW wide enough for both uprights; lscapeOffset centers the landscape.
+  const innerW       = Math.max(gridW, 2 * gridH);
+  const lscapeOffset = (innerW - gridW) / 2;
+  const svgW = innerW + 2 * PADDING;
   const svgH = 2 * PADDING + gridW + gap + gridH;
 
   const colorMode = document.getElementById('colormode').value;
@@ -131,22 +136,48 @@ function render() {
   svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${svgH.toFixed(2)}`);
   svg.style.maxWidth = `${svgW}px`;
 
-  // Portrait (90° CW): label counter-rotate −90° per tile
-  const portrait = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
-    (cx, cy) => `rotate(-90, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
-  portrait.setAttribute('transform',
-    `translate(0, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
-  svg.appendChild(portrait);
+  // Background rectangles
+  const BP_val = BP;
+  const rectsData = [
+    [PADDING,                  PADDING,          gridH, gridW],
+    [PADDING + innerW - gridH, PADDING,          gridH, gridW],
+    [PADDING + lscapeOffset,   PADDING + gridW + gap, gridW, gridH],
+  ];
+  for (const [x, y, bw, bh] of rectsData) {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x',      (x  - BP_val).toFixed(2));
+    rect.setAttribute('y',      (y  - BP_val).toFixed(2));
+    rect.setAttribute('width',  (bw + 2 * BP_val).toFixed(2));
+    rect.setAttribute('height', (bh + 2 * BP_val).toFixed(2));
+    rect.setAttribute('fill',   '#fff');
+    rect.setAttribute('stroke', '#000');
+    rect.setAttribute('stroke-width', '1.5');
+    svg.appendChild(rect);
+  }
 
-  // Mirror landscape (vertical flip): per-tile y-flip keeps labels upright
-  const mirror = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
-  mirror.setAttribute('transform',
-    `translate(0, ${(2 * PADDING + gridW + gap + gridH).toFixed(2)}) scale(1, -1)`);
-  svg.appendChild(mirror);
+  // Right Upright — 90° CW, left column
+  const rightUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
+    (cx, cy) => `rotate(-90, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
+  rightUpright.setAttribute('transform',
+    `translate(${(2 * PADDING + gridH).toFixed(2)}, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
+  svg.appendChild(rightUpright);
+
+  // Left Upright — axis-swap reflection, right column
+  const eRight = (innerW - gridH).toFixed(2);
+  const leftUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
+    (cx, cy) => `matrix(0, 1, 1, 0, ${(cx - cy).toFixed(2)}, ${(cy - cx).toFixed(2)})`);
+  leftUpright.setAttribute('transform', `matrix(0, 1, 1, 0, ${eRight}, 0)`);
+  svg.appendChild(leftUpright);
+
+  // Right Horizontal — vertical flip, centered landscape at bottom
+  const rightHorizontal = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
+  rightHorizontal.setAttribute('transform',
+    `translate(${lscapeOffset.toFixed(2)}, ${svgH.toFixed(2)}) scale(1, -1)`);
+  svg.appendChild(rightHorizontal);
 
   const swapped = cols !== parseInt(document.getElementById('cols').value, 10);
   document.getElementById('info').textContent =
-    `${cols} × ${rows} Felder${swapped ? '  (Spalten/Zeilen getauscht)' : ''}  —  r = ${r}px`;
+    `${cols} × ${rows} hexagons${swapped ? '  (cols/rows swapped)' : ''}  —  r = ${r}px`;
 }
 
 document.getElementById('render-btn').addEventListener('click', render);

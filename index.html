@@ -3,30 +3,30 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Hex Grid</title>
+  <title>Hex Grid Mirror</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <h1>Hex Grid</h1>
+  <h1>Hex Grid Mirror</h1>
 
   <div class="controls">
     <div class="field">
-      <label for="cols">Spalten</label>
-      <input type="number" id="cols" value="8" min="3" max="99">
+      <label for="cols">Columns</label>
+      <input type="number" id="cols" value="16" min="3" max="99">
     </div>
     <div class="field">
-      <label for="rows">Zeilen</label>
-      <input type="number" id="rows" value="5" min="3" max="99">
+      <label for="rows">Rows</label>
+      <input type="number" id="rows" value="9" min="3" max="99">
     </div>
     <div class="field">
-      <label for="colormode">Farbe</label>
+      <label for="colormode">Color</label>
       <select id="colormode">
-        <option value="white">Weiß</option>
-        <option value="rainbow" selected>Regenbogen</option>
-        <option value="islands">Inseln</option>
+        <option value="white">White</option>
+        <option value="rainbow" selected>Rainbow</option>
+        <option value="islands">Islands</option>
       </select>
     </div>
-    <button id="render-btn">Rendern</button>
+    <button id="render-btn">Render</button>
   </div>
 
   <p id="info"></p>
