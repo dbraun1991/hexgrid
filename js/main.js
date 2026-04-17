@@ -1,5 +1,5 @@
 // Hex Grid — main.js
-// Renders a pointy-top parallelogram hex grid and its vertical mirror as SVG.
+// Renders a pointy-top parallelogram hex grid in portrait and mirrored-landscape views.
 // No dependencies.
 
 const PADDING = 20;
@@ -19,22 +19,49 @@ function hexCornerPoints(cx, cy, r) {
   return pts.join(' ');
 }
 
-function buildGridGroup(cols, rows, r, offsetX, offsetY) {
-  const w = Math.sqrt(3) * r;
+function sumToColor(t) {
+  const hue = (1 - t) * 270;
+  return `hsl(${hue.toFixed(1)}, 85%, 58%)`;
+}
+
+function createHexElement(cx, cy, r, label, fill = '#fff') {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+
+  const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+  poly.setAttribute('points', hexCornerPoints(cx, cy, r));
+  poly.setAttribute('fill', fill);
+  poly.setAttribute('stroke', '#000');
+  poly.setAttribute('stroke-width', '1.5');
+  poly.setAttribute('stroke-linejoin', 'round');
+  g.appendChild(poly);
+
+  const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  text.setAttribute('x', cx.toFixed(2));
+  text.setAttribute('y', cy.toFixed(2));
+  text.setAttribute('text-anchor', 'middle');
+  text.setAttribute('dominant-baseline', 'central');
+  text.setAttribute('font-family', 'monospace');
+  text.setAttribute('font-size', `${Math.max(6, Math.floor(r * 0.45))}px`);
+  text.setAttribute('fill', '#000');
+  text.setAttribute('pointer-events', 'none');
+  text.textContent = label;
+  g.appendChild(text);
+
+  return g;
+}
+
+function buildGridGroup(cols, rows, r, offsetX, offsetY) {
+  const w      = Math.sqrt(3) * r;
+  const maxSum = (cols - 1) + (rows - 1);
+  const g      = document.createElementNS('http://www.w3.org/2000/svg', 'g');
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const cx = offsetX + w / 2 + col * w + row * (w / 2);
-      const cy = offsetY + r + row * 1.5 * r;
-
-      const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
-      poly.setAttribute('points', hexCornerPoints(cx, cy, r));
-      poly.setAttribute('fill', '#fff');
-      poly.setAttribute('stroke', '#000');
-      poly.setAttribute('stroke-width', '1.5');
-      poly.setAttribute('stroke-linejoin', 'round');
-      g.appendChild(poly);
+      const cx  = offsetX + w / 2 + col * w + row * (w / 2);
+      const cy  = offsetY + r + row * 1.5 * r;
+      const key = `${col},${row}`;
+      const t   = maxSum === 0 ? 0 : (col + row) / maxSum;
+      g.appendChild(createHexElement(cx, cy, r, key, sumToColor(t)));
     }
   }
   return g;
@@ -44,8 +71,8 @@ function render() {
   let cols = parseInt(document.getElementById('cols').value, 10);
   let rows = parseInt(document.getElementById('rows').value, 10);
 
-  cols = Math.max(3, Math.min(15, cols));
-  rows = Math.max(3, Math.min(15, rows));
+  cols = Math.max(3, Math.min(99, cols));
+  rows = Math.max(3, Math.min(99, rows));
 
   if (cols < rows) [cols, rows] = [rows, cols];
 
@@ -54,19 +81,25 @@ function render() {
   const gap   = 40;
   const gridW = cols * w + (rows - 1) * (w / 2);
   const gridH = r * (0.5 + 1.5 * rows);
-  const svgW  = gridW + 2 * PADDING;
-  const svgH  = 2 * gridH + gap + 2 * PADDING;
+
+  const svgW = gridW + 2 * PADDING;
+  const svgH = 2 * PADDING + gridW + gap + gridH;
 
   const svg = document.getElementById('canvas');
   svg.innerHTML = '';
   svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${svgH.toFixed(2)}`);
   svg.style.maxWidth = `${svgW}px`;
 
-  svg.appendChild(buildGridGroup(cols, rows, r, PADDING, PADDING));
+  // Portrait (90° CW rotation of the base grid)
+  const portrait = buildGridGroup(cols, rows, r, PADDING, PADDING);
+  portrait.setAttribute('transform',
+    `translate(0, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
+  svg.appendChild(portrait);
 
+  // Mirror (vertical flip, landscape)
   const mirror = buildGridGroup(cols, rows, r, PADDING, PADDING);
-  const ty = (2 * PADDING + 2 * gridH + gap).toFixed(2);
-  mirror.setAttribute('transform', `translate(0, ${ty}) scale(1, -1)`);
+  mirror.setAttribute('transform',
+    `translate(0, ${(2 * PADDING + gridW + gap + gridH).toFixed(2)}) scale(1, -1)`);
   svg.appendChild(mirror);
 
   const swapped = cols !== parseInt(document.getElementById('cols').value, 10);
