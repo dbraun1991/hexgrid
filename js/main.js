@@ -24,8 +24,32 @@ function sumToColor(t) {
   return `hsl(${hue.toFixed(1)}, 85%, 58%)`;
 }
 
-function createHexElement(cx, cy, r, label, fill = '#fff') {
+function islandColors(count) {
+  return Array.from({ length: count }, (_, i) =>
+    `hsl(${Math.round((360 / count) * i)}, 85%, 58%)`
+  );
+}
+
+function generateIslands(cols, rows) {
+  const all = [];
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++)
+      all.push(`${col},${row}`);
+
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+
+  const colors = islandColors(cols);
+  const map = new Map();
+  for (let i = 0; i < cols; i++) map.set(all[i], colors[i]);
+  return map;
+}
+
+function createHexElement(cx, cy, r, label, rotateTile = false, fill = '#fff', labelTransform = null) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  if (rotateTile) g.setAttribute('transform', `translate(0, ${(2 * cy).toFixed(2)}) scale(1, -1)`);
 
   const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
   poly.setAttribute('points', hexCornerPoints(cx, cy, r));
@@ -43,14 +67,19 @@ function createHexElement(cx, cy, r, label, fill = '#fff') {
   text.setAttribute('font-family', 'monospace');
   text.setAttribute('font-size', `${Math.max(6, Math.floor(r * 0.45))}px`);
   text.setAttribute('fill', '#000');
+  text.setAttribute('stroke', '#fff');
+  text.setAttribute('stroke-width', `${Math.max(1.5, r * 0.12).toFixed(1)}px`);
+  text.setAttribute('stroke-linejoin', 'round');
+  text.setAttribute('paint-order', 'stroke');
   text.setAttribute('pointer-events', 'none');
+  if (labelTransform) text.setAttribute('transform', labelTransform);
   text.textContent = label;
   g.appendChild(text);
 
   return g;
 }
 
-function buildGridGroup(cols, rows, r, offsetX, offsetY) {
+function buildGridGroup(cols, rows, r, offsetX, offsetY, rotateTiles = false, colorMode = 'rainbow', islands = null, makeLabelTransform = null) {
   const w      = Math.sqrt(3) * r;
   const maxSum = (cols - 1) + (rows - 1);
   const g      = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -60,8 +89,17 @@ function buildGridGroup(cols, rows, r, offsetX, offsetY) {
       const cx  = offsetX + w / 2 + col * w + row * (w / 2);
       const cy  = offsetY + r + row * 1.5 * r;
       const key = `${col},${row}`;
-      const t   = maxSum === 0 ? 0 : (col + row) / maxSum;
-      g.appendChild(createHexElement(cx, cy, r, key, sumToColor(t)));
+      let fill  = '#fff';
+
+      if (colorMode === 'rainbow') {
+        const t = maxSum === 0 ? 0 : (col + row) / maxSum;
+        fill = sumToColor(t);
+      } else if (colorMode === 'islands') {
+        fill = islands.get(key) ?? '#fff';
+      }
+
+      const lt = makeLabelTransform ? makeLabelTransform(cx, cy) : null;
+      g.appendChild(createHexElement(cx, cy, r, key, rotateTiles, fill, lt));
     }
   }
   return g;
@@ -85,19 +123,23 @@ function render() {
   const svgW = gridW + 2 * PADDING;
   const svgH = 2 * PADDING + gridW + gap + gridH;
 
+  const colorMode = document.getElementById('colormode').value;
+  const islands   = colorMode === 'islands' ? generateIslands(cols, rows) : null;
+
   const svg = document.getElementById('canvas');
   svg.innerHTML = '';
   svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${svgH.toFixed(2)}`);
   svg.style.maxWidth = `${svgW}px`;
 
-  // Portrait (90° CW rotation of the base grid)
-  const portrait = buildGridGroup(cols, rows, r, PADDING, PADDING);
+  // Portrait (90° CW): label counter-rotate −90° per tile
+  const portrait = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
+    (cx, cy) => `rotate(-90, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
   portrait.setAttribute('transform',
     `translate(0, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
   svg.appendChild(portrait);
 
-  // Mirror (vertical flip, landscape)
-  const mirror = buildGridGroup(cols, rows, r, PADDING, PADDING);
+  // Mirror landscape (vertical flip): per-tile y-flip keeps labels upright
+  const mirror = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
   mirror.setAttribute('transform',
     `translate(0, ${(2 * PADDING + gridW + gap + gridH).toFixed(2)}) scale(1, -1)`);
   svg.appendChild(mirror);
