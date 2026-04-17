@@ -1,8 +1,8 @@
 // Hex Grid Mirror — main.js
-// Renders a pointy-top parallelogram hex grid in three orientations as SVG.
-// No dependencies.
+// Renders a pointy-top parallelogram hex grid and its vertical mirror as SVG.
+// No dependencies. Called directly from index.html.
 
-const PADDING = 20;
+const PADDING = 20; // px, uniform margin around each grid inside the SVG viewport
 
 function hexRadius(cols, rows) {
   const maxW = 480;
@@ -190,7 +190,7 @@ function render() {
   const innerW       = Math.max(gridW, 2 * gridH);
   const lscapeOffset = (innerW - gridW) / 2;
   const svgW = innerW + 2 * PADDING;
-  const svgH = 2 * PADDING + gridW + gap + gridH;
+  const svgH = 2 * PADDING + 2 * gridH + 2 * gap + gridW;
 
   const colorMode = document.getElementById('colormode').value;
   const islands   = colorMode === 'islands' ? generateIslands(cols, rows)
@@ -204,12 +204,13 @@ function render() {
   svg.style.maxWidth = `${svgW}px`;
 
   const BP_val = BP;
-  const rectsData = [
-    [PADDING,                  PADDING,          gridH, gridW],
-    [PADDING + innerW - gridH, PADDING,          gridH, gridW],
-    [PADDING + lscapeOffset,   PADDING + gridW + gap, gridW, gridH],
+  const rects = [
+    [PADDING + lscapeOffset,          PADDING,                           gridW, gridH],
+    [PADDING,                          PADDING + gridH + gap,             gridH, gridW],
+    [PADDING + innerW - gridH,         PADDING + gridH + gap,             gridH, gridW],
+    [PADDING + lscapeOffset,          PADDING + gridH + gridW + 2 * gap, gridW, gridH],
   ];
-  for (const [x, y, bw, bh] of rectsData) {
+  for (const [x, y, bw, bh] of rects) {
     const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     rect.setAttribute('x',      (x  - BP_val).toFixed(2));
     rect.setAttribute('y',      (y  - BP_val).toFixed(2));
@@ -221,18 +222,29 @@ function render() {
     svg.appendChild(rect);
   }
 
+  // 1) Top landscape — placeholder (copy of bottom for now)
+  const topLandscape = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
+  topLandscape.setAttribute('transform',
+    `translate(${lscapeOffset.toFixed(2)}, ${(2 * PADDING + gridH).toFixed(2)}) scale(1, -1)`);
+  svg.appendChild(topLandscape);
+
+  // 2) Right Upright — 90° CW, left column
+  const txLeft = (2 * PADDING + gridH).toFixed(2);
+  const tyLeft = (gridH + gap).toFixed(2);
   const rightUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
     (cx, cy) => `rotate(-90, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
-  rightUpright.setAttribute('transform',
-    `translate(${(2 * PADDING + gridH).toFixed(2)}, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
+  rightUpright.setAttribute('transform', `translate(${txLeft}, ${tyLeft}) rotate(90)`);
   svg.appendChild(rightUpright);
 
+  // 3) Left Upright — axis-swap reflection, right column
   const eRight = (innerW - gridH).toFixed(2);
+  const fRight = (gridH + gap).toFixed(2);
   const leftUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
     (cx, cy) => `matrix(0, 1, 1, 0, ${(cx - cy).toFixed(2)}, ${(cy - cx).toFixed(2)})`);
-  leftUpright.setAttribute('transform', `matrix(0, 1, 1, 0, ${eRight}, 0)`);
+  leftUpright.setAttribute('transform', `matrix(0, 1, 1, 0, ${eRight}, ${fRight})`);
   svg.appendChild(leftUpright);
 
+  // 4) Right Horizontal — vertical flip, centered landscape at bottom
   const rightHorizontal = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
   rightHorizontal.setAttribute('transform',
     `translate(${lscapeOffset.toFixed(2)}, ${svgH.toFixed(2)}) scale(1, -1)`);
@@ -244,4 +256,6 @@ function render() {
 }
 
 document.getElementById('render-btn').addEventListener('click', render);
+
+// Render immediately on page load with default values
 render();
