@@ -47,6 +47,68 @@ function generateIslands(cols, rows) {
   return map;
 }
 
+function generateBFS(cols, rows) {
+  const maxSize = rows;
+
+  const tiles = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      tiles.push(`${c},${r}`);
+
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+
+  const unclaimed = new Set(tiles);
+
+  function hexNeighbors(col, row) {
+    return [
+      [col + 1, row], [col - 1, row],
+      [col,     row - 1], [col + 1, row - 1],
+      [col - 1, row + 1], [col,     row + 1],
+    ].filter(([c, r]) => c >= 0 && c < cols && r >= 0 && r < rows);
+  }
+
+  const regions = [];
+
+  for (const seed of tiles) {
+    if (!unclaimed.has(seed)) continue;
+
+    const region   = [];
+    const queue    = [seed];
+    const seen     = new Set([seed]);
+
+    while (queue.length > 0 && region.length < maxSize) {
+      const tile = queue.shift();
+      region.push(tile);
+      unclaimed.delete(tile);
+
+      const [c, r] = tile.split(',').map(Number);
+      for (const [nc, nr] of hexNeighbors(c, r)) {
+        const key = `${nc},${nr}`;
+        if (unclaimed.has(key) && !seen.has(key)) {
+          seen.add(key);
+          queue.push(key);
+        }
+      }
+    }
+
+    regions.push(region);
+  }
+
+  const paletteSize = cols + 5;
+  const palette = islandColors(paletteSize);
+  for (let i = palette.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [palette[i], palette[j]] = [palette[j], palette[i]];
+  }
+
+  const map = new Map();
+  regions.forEach((region, i) => region.forEach(key => map.set(key, palette[i % paletteSize])));
+  return map;
+}
+
 function createHexElement(cx, cy, r, label, rotateTile = false, fill = '#fff', labelTransform = null) {
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   if (rotateTile) g.setAttribute('transform', `translate(0, ${(2 * cy).toFixed(2)}) scale(1, -1)`);
@@ -94,7 +156,7 @@ function buildGridGroup(cols, rows, r, offsetX, offsetY, rotateTiles = false, co
       if (colorMode === 'rainbow') {
         const t = maxSum === 0 ? 0 : (col + row) / maxSum;
         fill = sumToColor(t);
-      } else if (colorMode === 'islands') {
+      } else if (colorMode === 'islands' || colorMode === 'bfs') {
         fill = islands.get(key) ?? '#fff';
       }
 
@@ -122,21 +184,21 @@ function render() {
   const gridW = cols * w + (rows - 1) * (w / 2);
   const gridH = r * (0.5 + 1.5 * rows);
 
-  // innerW wide enough for both uprights; lscapeOffset centers the landscape.
   const innerW       = Math.max(gridW, 2 * gridH);
   const lscapeOffset = (innerW - gridW) / 2;
   const svgW = innerW + 2 * PADDING;
   const svgH = 2 * PADDING + gridW + gap + gridH;
 
   const colorMode = document.getElementById('colormode').value;
-  const islands   = colorMode === 'islands' ? generateIslands(cols, rows) : null;
+  const islands   = colorMode === 'islands' ? generateIslands(cols, rows)
+                  : colorMode === 'bfs'     ? generateBFS(cols, rows)
+                  : null;
 
   const svg = document.getElementById('canvas');
   svg.innerHTML = '';
   svg.setAttribute('viewBox', `0 0 ${svgW.toFixed(2)} ${svgH.toFixed(2)}`);
   svg.style.maxWidth = `${svgW}px`;
 
-  // Background rectangles
   const BP_val = BP;
   const rectsData = [
     [PADDING,                  PADDING,          gridH, gridW],
@@ -155,21 +217,18 @@ function render() {
     svg.appendChild(rect);
   }
 
-  // Right Upright — 90° CW, left column
   const rightUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
     (cx, cy) => `rotate(-90, ${cx.toFixed(2)}, ${cy.toFixed(2)})`);
   rightUpright.setAttribute('transform',
     `translate(${(2 * PADDING + gridH).toFixed(2)}, ${(2 * PADDING + gridW).toFixed(2)}) rotate(90)`);
   svg.appendChild(rightUpright);
 
-  // Left Upright — axis-swap reflection, right column
   const eRight = (innerW - gridH).toFixed(2);
   const leftUpright = buildGridGroup(cols, rows, r, PADDING, PADDING, false, colorMode, islands,
     (cx, cy) => `matrix(0, 1, 1, 0, ${(cx - cy).toFixed(2)}, ${(cy - cx).toFixed(2)})`);
   leftUpright.setAttribute('transform', `matrix(0, 1, 1, 0, ${eRight}, 0)`);
   svg.appendChild(leftUpright);
 
-  // Right Horizontal — vertical flip, centered landscape at bottom
   const rightHorizontal = buildGridGroup(cols, rows, r, PADDING, PADDING, true, colorMode, islands);
   rightHorizontal.setAttribute('transform',
     `translate(${lscapeOffset.toFixed(2)}, ${svgH.toFixed(2)}) scale(1, -1)`);
