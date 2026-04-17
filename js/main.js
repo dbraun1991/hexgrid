@@ -1,9 +1,14 @@
 // Hex Grid — main.js
-// Renders a pointy-top parallelogram hex grid as SVG.
+// Renders a pointy-top parallelogram hex grid and its vertical mirror as SVG.
 // No dependencies.
 
 const PADDING = 20;
-const HEX_RADIUS = 24;
+
+function hexRadius(cols, rows) {
+  const maxW = 560;
+  const r = Math.floor(maxW / (Math.sqrt(3) * (cols + (rows - 1) / 2)));
+  return Math.max(8, Math.min(30, r));
+}
 
 function hexCornerPoints(cx, cy, r) {
   const pts = [];
@@ -42,12 +47,15 @@ function render() {
   cols = Math.max(3, Math.min(15, cols));
   rows = Math.max(3, Math.min(15, rows));
 
-  const r    = HEX_RADIUS;
-  const w    = Math.sqrt(3) * r;
+  if (cols < rows) [cols, rows] = [rows, cols];
+
+  const r     = hexRadius(cols, rows);
+  const w     = Math.sqrt(3) * r;
+  const gap   = 40;
   const gridW = cols * w + (rows - 1) * (w / 2);
   const gridH = r * (0.5 + 1.5 * rows);
   const svgW  = gridW + 2 * PADDING;
-  const svgH  = gridH + 2 * PADDING;
+  const svgH  = 2 * gridH + gap + 2 * PADDING;
 
   const svg = document.getElementById('canvas');
   svg.innerHTML = '';
@@ -55,6 +63,15 @@ function render() {
   svg.style.maxWidth = `${svgW}px`;
 
   svg.appendChild(buildGridGroup(cols, rows, r, PADDING, PADDING));
+
+  const mirror = buildGridGroup(cols, rows, r, PADDING, PADDING);
+  const ty = (2 * PADDING + 2 * gridH + gap).toFixed(2);
+  mirror.setAttribute('transform', `translate(0, ${ty}) scale(1, -1)`);
+  svg.appendChild(mirror);
+
+  const swapped = cols !== parseInt(document.getElementById('cols').value, 10);
+  document.getElementById('info').textContent =
+    `${cols} × ${rows} Felder${swapped ? '  (Spalten/Zeilen getauscht)' : ''}  —  r = ${r}px`;
 }
 
 document.getElementById('render-btn').addEventListener('click', render);
