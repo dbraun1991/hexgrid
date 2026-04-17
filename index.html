@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hex Grid</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <h1>Hex Grid</h1>
+
+  <div class="controls">
+    <div class="field">
+      <label for="cols">Spalten</label>
+      <input type="number" id="cols" value="8" min="3" max="15">
+    </div>
+    <div class="field">
+      <label for="rows">Zeilen</label>
+      <input type="number" id="rows" value="5" min="3" max="15">
+    </div>
+    <button id="render-btn">Rendern</button>
+  </div>
+
+  <svg id="canvas"></svg>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

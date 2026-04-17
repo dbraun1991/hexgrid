@@ -1,0 +1,85 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #fff;
+  color: #000;
+  font-family: monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem;
+}
+
+h1 {
+  font-size: 1.2rem;
+  font-weight: bold;
+  letter-spacing: 0.05em;
+  margin-bottom: 2rem;
+  text-transform: uppercase;
+}
+
+.controls {
+  display: flex;
+  gap: 1.5rem;
+  align-items: flex-end;
+  margin-bottom: 2rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+input[type="number"],
+button {
+  height: 2.1rem;
+  padding: 0 0.6rem;
+  font-family: monospace;
+  font-size: 1rem;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  outline: none;
+  box-sizing: border-box;
+}
+
+input[type="number"] {
+  width: 5rem;
+  appearance: textfield;
+}
+
+input[type="number"]:focus,
+button:focus {
+  outline: 2px solid #000;
+  outline-offset: 1px;
+}
+
+button {
+  padding: 0 1.2rem;
+  background: #000;
+  color: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #fff;
+  color: #000;
+}
+
+#canvas {
+  width: 100%;
+  max-width: 900px;
+  overflow: visible;
+}
